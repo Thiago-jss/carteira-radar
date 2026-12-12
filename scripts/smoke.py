@@ -16,7 +16,12 @@ def main():
     assert benchmark["provenance"]["rows"] > 0
     page = json.loads(read("/api/v1/predictions?limit=10"))
     assert page["total"] > 0 and page["predictions"]
-    assert b"<radar-app" in read("/")
+    html = read("/")
+    assert b"<radar-app" in html and b"<title>Radar Wallet" in html
+    assert json.loads(read("/openapi.json"))["info"]["title"] == "Radar Wallet"
+    telemetry = read("/metrics")
+    assert b'radar_snapshot_loads_total{outcome="success"} 1.0' in telemetry
+    assert b"radar_snapshot_rows{" in telemetry
     print(f"PASS: {page['month']}; {page['total']} snapshots; HTML and API from same origin.")
 
 

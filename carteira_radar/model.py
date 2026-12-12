@@ -103,7 +103,7 @@ def _tracking(output, report):
     experiment = client.get_experiment_by_name("carteira-radar")
     artifact_uri = (root / "artifacts").as_uri()
     if experiment and experiment.artifact_location != artifact_uri:
-        raise ValueError("Expected a local Carteira Radar MLflow artifact store")
+        raise ValueError("Expected a local Radar Wallet MLflow artifact store")
     experiment_id = (
         experiment.experiment_id
         if experiment

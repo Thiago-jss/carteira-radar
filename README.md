@@ -1,6 +1,6 @@
-# Carteira Radar
+# Radar Wallet
 
-**Quais carteiras de recebíveis merecem revisão primeiro?** O Carteira Radar estima a probabilidade de o indicador de atraso de um fundo ou classe subir pelo menos **2 pontos percentuais em três meses**, a partir dos informes mensais de FIDCs da CVM. O painel separa estimativa, resultado observado e ausência de avaliação. Não executa ordens, não recomenda investimentos e não aprova crédito.
+**Quais carteiras de recebíveis merecem revisão primeiro?** O Radar Wallet estima a probabilidade de o indicador de atraso de um fundo ou classe subir pelo menos **2 pontos percentuais em três meses**, a partir dos informes mensais de FIDCs da CVM. O painel separa estimativa, resultado observado e ausência de avaliação. Não executa ordens, não recomenda investimentos e não aprova crédito.
 
 ![Painel em execução com carteiras fictícias](docs/imagens/painel.png)
 
@@ -21,6 +21,8 @@ docker compose up -d --build --wait
 Abra **http://127.0.0.1:8084**. Selecione uma competência do teste histórico para comparar previsão e resultado observado. Abra uma carteira para ver seu histórico e as contribuições de cada variável. A competência mais recente **dentro da base usada no experimento** não mostra um desfecho futuro. Para rodar sem baixar os informes, use `uv run --locked python -m carteira_radar build --fixture` no lugar do comando com `--track`; o painel identifica o conjunto como fictício.
 
 O relatório completo é gerado em `artifacts/runs/`, junto com os hashes das entradas, as previsões e as variáveis em Parquet. O ponteiro `artifacts/CURRENT` só muda depois de validar o snapshot inteiro. A API documentada em `/docs` é de leitura, não treina modelos durante a requisição.
+
+O repositório se chama `radar-wallet`. Os identificadores técnicos existentes, como o módulo `carteira_radar` e o experimento `carteira-radar` no MLflow, são mantidos para preservar comandos e artefatos existentes.
 
 ## Método
 
