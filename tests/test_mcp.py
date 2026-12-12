@@ -44,7 +44,8 @@ def test_local_stdio_lists_and_returns_only_aggregate_evidence(tmp_path):
             stdio_client(params) as (read, write),
             ClientSession(read, write) as session,
         ):
-            await session.initialize()
+            initialization = await session.initialize()
+            assert initialization.serverInfo.name == "radar-wallet"
             listing = await session.list_tools()
             assert {tool.name for tool in listing.tools} == {
                 "get_benchmark_summary",

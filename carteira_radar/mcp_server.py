@@ -141,7 +141,7 @@ def query_snapshot(source: Snapshot, name: str, args: Empty | CoverageQuery):
 
 
 def build_server(source: Snapshot) -> Server:
-    server = Server("portfolio-radar")
+    server = Server("radar-wallet")
     active: asyncio.Task | None = None
     tools = {
         "get_benchmark_summary": (

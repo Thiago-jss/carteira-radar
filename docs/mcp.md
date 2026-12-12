@@ -1,4 +1,4 @@
-# MCP local do Portfolio Radar
+# MCP local do Radar Wallet
 
 O MCP expõe duas consultas agregadas do snapshot validado. Ele não treina modelos, não roda inferência, não consulta o MLflow ao vivo e não oferece acesso a carteiras individuais. É um processo separado do painel, iniciado pelo cliente via `stdio` (sem porta e sem rede no contêiner). A ferramenta devolve dados estruturados; não usa sampling nem solicita LLMs.
 
@@ -14,10 +14,10 @@ Configure o cliente, por exemplo o Hermes, com o diretório real do projeto:
 
 ```yaml
 mcp_servers:
-  portfolio_radar:
+  radar_wallet:
     command: docker
     args: [compose, --profile, mcp, run, --rm, --no-deps, -T, mcp]
-    cwd: /caminho/absoluto/carteira-radar
+    cwd: /caminho/absoluto/radar-wallet
     timeout: 30
     supports_parallel_tool_calls: false
 ```
