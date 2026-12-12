@@ -137,7 +137,7 @@ def publish(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Portfolio Radar offline experiment")
+    parser = argparse.ArgumentParser(description="Radar Wallet offline experiment")
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser(
         "build",
