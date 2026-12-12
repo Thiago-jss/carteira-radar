@@ -22,7 +22,7 @@ jobs:
           version: '0.13.10'
       - run: uv sync --locked
       - run: uv run --locked ruff check . && uv run --locked ruff format --check .
-      - run: uv run --locked pytest -q
+      - run: uv run --locked --extra mcp pytest -q
       - name: Build isolated synthetic snapshot and exercise its provenance chain
         run: uv run --locked python -m carteira_radar build --fixture --track
       - name: Build production Angular and serve the snapshot

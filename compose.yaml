@@ -18,3 +18,20 @@ services:
       interval: 3s
       timeout: 4s
       retries: 15
+  mcp:
+    profiles: [mcp]
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    network_mode: none
+    stdin_open: true
+    tty: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    volumes:
+      - type: bind
+        source: ${RADAR_SNAPSHOT_DIR:-./artifacts}
+        target: /app/artifacts
+        read_only: true
+        bind: {create_host_path: false}
