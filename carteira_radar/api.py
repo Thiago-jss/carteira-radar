@@ -6,14 +6,18 @@ import hashlib
 import json
 import os
 import re
-from collections import defaultdict
-from functools import cached_property
+from collections import Counter, defaultdict
 from pathlib import Path
+from threading import Lock
+from time import perf_counter
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+
+from .observability import ServingMetrics
 
 MONTH = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 ENTITY = r"^[A-Za-z0-9./:_-]{1,80}$"
@@ -74,13 +78,19 @@ class EntityHistory(BaseModel):
     history: list[Prediction]
 
 
+class SnapshotInvalid(ValueError):
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
 def load_json(path: Path, expected_sha256: str | None = None):
     with path.open("rb") as handle:
         content = handle.read(MAX_SNAPSHOT_BYTES + 1)
     if len(content) > MAX_SNAPSHOT_BYTES:
         raise ValueError("Snapshot exceeds the runtime size budget")
     if expected_sha256 is not None and hashlib.sha256(content).hexdigest() != expected_sha256:
-        raise ValueError("Snapshot does not match its recorded checksum")
+        raise SnapshotInvalid("integrity")
 
     def reject_constant(value: str):
         raise ValueError(f"Invalid JSON constant {value}")
@@ -89,19 +99,51 @@ def load_json(path: Path, expected_sha256: str | None = None):
 
 
 class Snapshot:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, metrics: ServingMetrics | None = None):
         self.root = root
+        self.metrics = metrics
+        self._load_lock = Lock()
+        self._contents = None
 
-    @cached_property
+    @property
     def contents(self):
+        with self._load_lock:
+            if self._contents is None:
+                started = perf_counter()
+                try:
+                    contents = self._load()
+                except (OSError, TypeError, ValueError) as exc:
+                    if self.metrics is not None:
+                        if isinstance(exc, SnapshotInvalid):
+                            reason = exc.reason
+                        elif isinstance(exc, FileNotFoundError):
+                            reason = "missing"
+                        elif isinstance(exc, OSError):
+                            reason = "io"
+                        else:
+                            reason = "schema"
+                        self.metrics.load_failed(perf_counter() - started, reason)
+                    raise
+                if self.metrics is not None:
+                    _, manifest, by_month, _ = contents
+                    counts = Counter(
+                        (row.status, row.cohort) for group in by_month.values() for row in group
+                    )
+                    self.metrics.load_succeeded(
+                        perf_counter() - started, manifest["run_id"], counts
+                    )
+                self._contents = contents
+            return self._contents
+
+    def _load(self):
         with (self.root / "CURRENT").open(encoding="ascii") as handle:
             run = handle.read(128).strip()
         if not re.fullmatch(RUN_ID, run):
-            raise ValueError("Malformed snapshot pointer")
+            raise SnapshotInvalid("invalid_pointer")
         directory = self.root / "runs" / run
         manifest = load_json(directory / "manifest.json")
         if not isinstance(manifest, dict) or manifest.get("run_id") != run:
-            raise ValueError("Snapshot provenance mismatch")
+            raise SnapshotInvalid("integrity")
         checksums = manifest.get("sha256")
         names = ("benchmark.json", "predictions.json")
         if not isinstance(checksums, dict) or any(
@@ -109,7 +151,7 @@ class Snapshot:
             or not re.fullmatch(r"[a-f0-9]{64}", checksums[name])
             for name in names
         ):
-            raise ValueError("Missing JSON snapshot checksums")
+            raise SnapshotInvalid("integrity")
         report = load_json(directory / names[0], checksums[names[0]])
         if not isinstance(report, dict):
             raise TypeError("Expected an object benchmark")
@@ -135,12 +177,20 @@ class Snapshot:
 
 
 def create_app(root: Path | None = None, frontend: Path | None = None) -> FastAPI:
-    source = Snapshot(root or Path(os.environ.get("RADAR_ARTIFACTS", "artifacts")))
-    app = FastAPI(title="Carteira Radar", version="1.0", redoc_url=None)
+    metrics = ServingMetrics()
+    source = Snapshot(root or Path(os.environ.get("RADAR_ARTIFACTS", "artifacts")), metrics)
+    app = FastAPI(title="Portfolio Radar", version="1.0", redoc_url=None)
 
     @app.middleware("http")
     async def headers(request, call_next):
-        response = await call_next(request)
+        started = perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            route = getattr(request.scope.get("route"), "path", None)
+            metrics.request_completed(route, status, perf_counter() - started)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         if request.url.path not in {"/docs", "/docs/oauth2-redirect"}:
@@ -148,7 +198,7 @@ def create_app(root: Path | None = None, frontend: Path | None = None) -> FastAP
                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
                 "object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
             )
-        if request.url.path.startswith(("/api/", "/health/")):
+        if request.url.path == "/metrics" or request.url.path.startswith(("/api/", "/health/")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -157,6 +207,10 @@ def create_app(root: Path | None = None, frontend: Path | None = None) -> FastAP
             return source.contents
         except (OSError, TypeError, ValueError, ValidationError, UnicodeError) as exc:
             raise HTTPException(503, "Snapshot indisponível ou inválido.") from exc
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics():
+        return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/health/ready")
     def ready():

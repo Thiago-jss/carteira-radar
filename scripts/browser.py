@@ -23,6 +23,8 @@ def main():
                 ),
             )
             page.goto(origin, wait_until="domcontentloaded", timeout=15000)
+            expect(page).to_have_title("Portfolio Radar · Painel de risco")
+            expect(page.locator(".brand")).to_contain_text("Portfolio Radar")
             expect(page.get_by_role("heading", name="Painel de risco")).to_be_visible()
             expect(page.get_by_role("table", name="Comparação no teste histórico")).to_be_visible()
             expect(page.get_by_text("Última competência da base:", exact=False)).to_be_visible()

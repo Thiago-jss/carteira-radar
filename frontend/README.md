@@ -1,4 +1,4 @@
-# Carteira Radar — painel de risco
+# Portfolio Radar — painel de risco
 
 Aplicação Angular 22 em português, somente leitura. Requer Node compatível com `engines` em `package.json`.
 
