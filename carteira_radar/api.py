@@ -179,7 +179,7 @@ class Snapshot:
 def create_app(root: Path | None = None, frontend: Path | None = None) -> FastAPI:
     metrics = ServingMetrics()
     source = Snapshot(root or Path(os.environ.get("RADAR_ARTIFACTS", "artifacts")), metrics)
-    app = FastAPI(title="Portfolio Radar", version="1.0", redoc_url=None)
+    app = FastAPI(title="Radar Wallet", version="1.0", redoc_url=None)
 
     @app.middleware("http")
     async def headers(request, call_next):
